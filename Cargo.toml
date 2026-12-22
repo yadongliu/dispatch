@@ -1,0 +1,25 @@
+[package]
+name = "dispatch"
+version = "0.1.0"
+edition = "2021"
+description = "Email retrieval, explicit submission, and account provisioning for agents."
+publish = false
+
+[lib]
+name = "dispatch"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dispatch"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
