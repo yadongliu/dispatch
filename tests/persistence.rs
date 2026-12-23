@@ -5,7 +5,7 @@ use dispatch::accounts::model::SecretRef;
 use dispatch::config::files::*;
 use dispatch::config::repository::{validate_account_config, CONFIG_BYTE_LIMIT};
 use dispatch::config::{resolve_config_root, AccountConfigRepository};
-use dispatch::js_date;
+use dispatch::js::date;
 use dispatch::moves::journal::MoveJournal;
 use dispatch::operation::CancellationToken;
 use dispatch::retrieval::errors::{ErrorCode, Result};
@@ -254,7 +254,7 @@ impl Drop for Other {
     }
 }
 fn claim(owner: &str, started_at: i64) -> Value {
-    let at = js_date::to_iso(started_at);
+    let at = date::to_iso(started_at);
     json!({ "schemaVersion": 1, "state": "in_flight", "account": "work", "requestId": "r1", "requestHash": "a".repeat(64),
         "contentHash": "b".repeat(64), "messageId": "<m@example.com>", "from": "me@example.com", "transport": "smtp",
         "startedAt": at, "updatedAt": at, "recipients": ["you@example.com"], "ownerId": owner })
@@ -274,14 +274,14 @@ mod claim_ownership {
     #[tokio::test]
     async fn tells_a_live_owner_from_a_process_that_later_reused_its_id() {
         let mut other = Other::start();
-        assert_eq!(is_active(&other.owner(), js_date::now()).await, Ok(true));
-        assert_eq!(is_active(&other.owner(), js_date::now() - HOUR).await, Ok(false));
+        assert_eq!(is_active(&other.owner(), date::now()).await, Ok(true));
+        assert_eq!(is_active(&other.owner(), date::now() - HOUR).await, Ok(false));
         other.stop();
-        assert_eq!(is_active(&other.owner(), js_date::now()).await, Ok(false));
+        assert_eq!(is_active(&other.owner(), date::now()).await, Ok(false));
     }
     #[tokio::test]
     async fn judges_a_process_of_another_user_by_the_same_rule() {
-        assert_eq!(is_active("1.owner", js_date::now()).await, Ok(true));
+        assert_eq!(is_active("1.owner", date::now()).await, Ok(true));
         assert_eq!(is_active("1.owner", 0).await, Ok(false));
     }
     #[tokio::test]
@@ -290,7 +290,7 @@ mod claim_ownership {
         let id = owner.id.clone();
         assert_eq!(is_active(&id, 0).await, Ok(true));
         drop(owner);
-        assert_eq!(is_active(&id, js_date::now()).await, Ok(false));
+        assert_eq!(is_active(&id, date::now()).await, Ok(false));
         for id in ["", "0.x", "-1.x", "abc.x"] {
             assert_eq!(is_active(id, 0).await, Err(ErrorCode::InvalidConfig));
         }
@@ -299,7 +299,7 @@ mod claim_ownership {
     async fn resolves_a_submission_whose_owner_id_was_reused_to_unknown() {
         let (root, other) = (tempfile::tempdir().unwrap(), Other::start());
         let journal = FileExecutionJournal::new(root.path());
-        journal.claim(&claim(&other.owner(), js_date::now() - HOUR)).await.unwrap();
+        journal.claim(&claim(&other.owner(), date::now() - HOUR)).await.unwrap();
         let record = journal.get("work", "r1").await.unwrap().unwrap();
         assert_eq!(record["state"], "completed");
         assert_eq!(record["receipt"]["outcome"], "unknown");
@@ -309,7 +309,7 @@ mod claim_ownership {
     async fn keeps_a_submission_with_a_live_owner_in_progress() {
         let (root, other) = (tempfile::tempdir().unwrap(), Other::start());
         let journal = FileExecutionJournal::new(root.path());
-        journal.claim(&claim(&other.owner(), js_date::now())).await.unwrap();
+        journal.claim(&claim(&other.owner(), date::now())).await.unwrap();
         assert_eq!(journal.get("work", "r1").await.unwrap().unwrap()["state"], "in_flight");
     }
     #[tokio::test]
@@ -369,7 +369,7 @@ mod record_files {
             if dir == "moves" {
                 moves.claim(&other.owner()).unwrap();
             } else {
-                requests.claim(&claim(&other.owner(), js_date::now())).await.unwrap();
+                requests.claim(&claim(&other.owner(), date::now())).await.unwrap();
             }
             let read = async || if dir == "moves" { moves.replay().await } else { requests.get("work", "r1").await };
             let path = only(root.path(), dir);

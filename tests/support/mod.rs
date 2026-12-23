@@ -1,6 +1,8 @@
 //! Loopback servers for tests. All credentials and certificates are generated test data.
 #![allow(dead_code)]
 
+pub mod imap;
+
 use dispatch::net::Trust;
 use dispatch::operation::{CancellationToken, Context};
 use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair};

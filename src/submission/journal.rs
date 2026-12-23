@@ -2,7 +2,7 @@
 
 use super::schemas::validate_journal_record;
 use crate::config::files::{is_active, publish_record, read_bounded, RECORD_BYTE_LIMIT};
-use crate::js_date;
+use crate::js::date;
 use crate::retrieval::errors::{ErrorCode, Result};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -21,7 +21,7 @@ pub fn record_name(account: &str, request_id: &str) -> String {
     sha256_hex(json!([account, request_id]).to_string().as_bytes())
 }
 pub fn time_of(record: &Value, key: &str) -> i64 {
-    record[key].as_str().and_then(js_date::parse_iso).unwrap_or_default()
+    record[key].as_str().and_then(date::parse_iso).unwrap_or_default()
 }
 fn in_flight(record: &Value) -> bool {
     record["state"] == "in_flight"
@@ -78,7 +78,7 @@ impl AccountHistory {
 
 /// The completed form of a claim whose outcome nobody can vouch for.
 pub fn uncertain(claim: &Value) -> Value {
-    let completed_at = js_date::to_iso(js_date::now().max(time_of(claim, "startedAt")));
+    let completed_at = date::to_iso(date::now().max(time_of(claim, "startedAt")));
     let mut record = claim.clone();
     if let Some(fields) = record.as_object_mut() {
         fields.shift_remove("ownerId");

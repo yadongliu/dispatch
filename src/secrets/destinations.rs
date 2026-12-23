@@ -23,6 +23,9 @@ impl Destination {
     pub fn gmail() -> Self {
         Self { protocol: Protocol::Gmail, host: GMAIL_TOKEN_HOST.into(), port: 443 }
     }
+    pub fn imap(server: &Server) -> Self {
+        Self::server(Protocol::Imap, server)
+    }
     fn server(protocol: Protocol, server: &Server) -> Self {
         Self { protocol, host: server.host.clone(), port: server.port }
     }
@@ -46,7 +49,7 @@ impl Destination {
 impl From<&RetrievalProfile> for Destination {
     fn from(profile: &RetrievalProfile) -> Self {
         match profile {
-            RetrievalProfile::Imap(profile) => Self::server(Protocol::Imap, &profile.imap),
+            RetrievalProfile::Imap(profile) => Self::imap(&profile.imap),
             RetrievalProfile::Gmail { .. } => Self::gmail(),
         }
     }

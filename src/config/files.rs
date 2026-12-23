@@ -1,6 +1,6 @@
 //! Private state files: bounded reads, and records that are published once and never rewritten.
 
-use crate::js_date;
+use crate::js::date;
 use crate::retrieval::errors::{ErrorCode, Result};
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder, File, OpenOptions};
@@ -114,7 +114,7 @@ fn parse_start(text: &str) -> Option<i64> {
     let month = MONTHS.iter().position(|name| *name == month)? as i64 + 1;
     let clock: Vec<i64> = time.split(':').map(|part| part.parse().ok()).collect::<Option<_>>()?;
     let [hour, minute, second] = clock[..] else { return None };
-    Some(js_date::from_parts(year.parse().ok()?, month, day.parse().ok()?, hour, minute, second, 0))
+    Some(date::from_parts(year.parse().ok()?, month, day.parse().ok()?, hour, minute, second, 0))
 }
 
 /// Whether the process that wrote a claim can still finish it. IDs are reused, so a process
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn parses_process_start_times() {
         let at = parse_start("Mon Dec 21 22:52:01 2026    \n").unwrap();
-        assert_eq!(js_date::to_iso(at), "2026-12-21T22:52:01.000Z");
+        assert_eq!(date::to_iso(at), "2026-12-21T22:52:01.000Z");
         assert_eq!(parse_start(""), None);
     }
 }

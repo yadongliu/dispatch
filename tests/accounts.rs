@@ -885,7 +885,7 @@ mod credentials_bound_to_servers {
     async fn bind_secret_approves_exactly_the_servers_that_were_reviewed() {
         let k = bound(&[]);
         let account = with(&read(imap()), json!({ "submission": profile(smtp()) }));
-        k.repo.replace(&[account.clone()]).await.unwrap();
+        k.repo.replace(std::slice::from_ref(&account)).await.unwrap();
         assert_eq!(k.service.test("work", &unattended()).await, Err(ErrorCode::AuthRequired));
         let uses = k.service.credential_uses("work").unwrap();
         let servers: Vec<_> = uses.iter().map(|found| found.destination.encode().unwrap()).collect();

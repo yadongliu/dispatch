@@ -2,7 +2,7 @@
 
 use super::errors::{ErrorCode, Result};
 use super::schemas::{schemas, ACCOUNT_ID, QUERY, SEARCH_INPUT};
-use crate::js_date;
+use crate::js::date;
 use crate::schema::*;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde_json::{json, Map, Value};
@@ -163,8 +163,8 @@ pub fn normalize_query(input: &Value) -> Result<Query> {
     }
     for key in ["since", "before"] {
         if let Some(value) = parsed[key].as_str() {
-            let at = js_date::parse_iso(value).ok_or(ErrorCode::InvalidArgument)?;
-            result.insert(key.into(), js_date::to_iso(at).into());
+            let at = date::parse_iso(value).ok_or(ErrorCode::InvalidArgument)?;
+            result.insert(key.into(), date::to_iso(at).into());
         }
     }
     if let Some(unread) = parsed.get("unread") {

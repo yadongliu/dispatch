@@ -1,4 +1,4 @@
-use crate::js_date;
+use crate::js::date;
 use crate::retrieval::errors::{ErrorCode, Result};
 use crate::retrieval::schemas::{failure_schema, schemas, ACCOUNT_ID, CONTENT_TRUST};
 use crate::schema::*;
@@ -175,7 +175,7 @@ fn unique_lowercase(values: &[&str]) -> usize {
     values.iter().map(|value| value.to_lowercase()).collect::<HashSet<_>>().len()
 }
 fn time(value: &Value, key: &str) -> Result<i64> {
-    value[key].as_str().and_then(js_date::parse_iso).ok_or(ErrorCode::InvalidPayload)
+    value[key].as_str().and_then(date::parse_iso).ok_or(ErrorCode::InvalidPayload)
 }
 
 /// Byte and aggregate checks supplement the structural schemas; never truncate content.
