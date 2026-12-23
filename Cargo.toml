@@ -3,6 +3,7 @@ name = "dispatch"
 version = "0.1.0"
 edition = "2021"
 description = "Email retrieval, explicit submission, and account provisioning for agents."
+license = "MIT"
 publish = false
 
 [lib]
