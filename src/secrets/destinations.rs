@@ -8,6 +8,16 @@ pub enum Protocol {
     Gmail,
 }
 
+impl Protocol {
+    pub fn name(self) -> &'static str {
+        match self {
+            Protocol::Imap => "imap",
+            Protocol::Smtp => "smtp",
+            Protocol::Gmail => "gmail",
+        }
+    }
+}
+
 /// The server that receives a credential. Keychain items list the ones they may be sent to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Destination {
@@ -32,18 +42,13 @@ impl Destination {
 
     /// The stored form, compared exactly by the helper. Hostnames ignore case and a trailing dot.
     pub fn encode(&self) -> Result<String> {
-        let protocol = match self.protocol {
-            Protocol::Imap => "imap",
-            Protocol::Smtp => "smtp",
-            Protocol::Gmail => "gmail",
-        };
         let name = self.host.to_lowercase();
         let name = name.strip_suffix('.').unwrap_or(&name);
         let valid = |byte: u8| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b':' | b'-');
         if !(1..=253).contains(&name.len()) || !name.bytes().all(valid) || self.port == 0 {
             return Err(ErrorCode::InvalidConfig);
         }
-        Ok(format!("{protocol}:{name}:{}", self.port))
+        Ok(format!("{}:{name}:{}", self.protocol.name(), self.port))
     }
 }
 impl From<&RetrievalProfile> for Destination {

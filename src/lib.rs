@@ -1,6 +1,7 @@
 //! Dispatch: bounded email retrieval, explicit submission, and account provisioning for agents.
 
 pub mod accounts;
+pub mod cli;
 pub mod config;
 pub mod http;
 pub mod imap;
