@@ -7,7 +7,7 @@ mod support;
 
 use async_trait::async_trait;
 use dispatch::accounts::model::{Account, SecretRef};
-use dispatch::config::{AccountConfig, AccountConfigRepository};
+use dispatch::config::AccountConfigRepository;
 use dispatch::operation::{CancellationToken, Context};
 use dispatch::retrieval::errors::{failure, ErrorCode, Result};
 use dispatch::retrieval::gateway::{Budgets, GetRequest, RetrievalGateway};
@@ -24,23 +24,12 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use support::imap::*;
 use support::*;
-use tempfile::TempDir;
 
-fn options() -> ImapOptions {
-    let secrets = EnvironmentSecretStore::of(&[("DISPATCH_TEST_PASSWORD", "synthetic-secret")]);
-    ImapOptions { secrets: Rc::new(secrets), trust: trusted() }
-}
 fn context() -> Context {
     within(4000)
 }
 fn full() -> Budgets {
     Budgets::default()
-}
-fn account_on(port: u16, secure: bool, id: &str) -> Account {
-    Account::parse(&json!({ "id": id, "email": format!("{id}@example.com"), "capabilities": ["read"], "retrieval": {
-        "backend": "imap", "imap": { "host": "127.0.0.1", "port": port, "secure": secure },
-        "auth": { "kind": "password", "secretRef": { "kind": "env", "name": "DISPATCH_TEST_PASSWORD" } } } }))
-    .unwrap()
 }
 fn default_rows() -> [Row; 3] {
     [row(12), row(8), row(2)]
@@ -118,13 +107,6 @@ fn assert_read_only(mailbox: &Mailbox) {
     for command in mailbox.commands.all() {
         assert!(allowed.iter().any(|verb| command.starts_with(verb)), "{command}");
     }
-}
-fn repository(accounts: Vec<Account>) -> (TempDir, AccountConfigRepository) {
-    let root = tempfile::tempdir().unwrap();
-    let repository = AccountConfigRepository::new(&root.path().join("config")).unwrap();
-    std::fs::create_dir(&repository.root).unwrap();
-    std::fs::write(&repository.path, Value::from(AccountConfig::new(accounts)).to_string()).unwrap();
-    (root, repository)
 }
 fn service(repository: &AccountConfigRepository) -> RetrievalService {
     RetrievalService::with(repository.clone(), Box::new(|account| Ok(Box::new(ImapGateway::new(account, options())?))))

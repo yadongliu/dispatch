@@ -1,10 +1,35 @@
 //! A scripted IMAP server, with the same mailbox contents and faults as the original test fixtures.
 
-use super::{Conn, Log, Server};
+use super::{trusted, Conn, Log, Server};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use dispatch::accounts::model::Account;
+use dispatch::config::{AccountConfig, AccountConfigRepository};
+use dispatch::retrieval::imap_operation::ImapOptions;
+use dispatch::secrets::EnvironmentSecretStore;
 use regex::Regex;
+use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use tempfile::TempDir;
+
+pub fn options() -> ImapOptions {
+    let secrets = EnvironmentSecretStore::of(&[("DISPATCH_TEST_PASSWORD", "synthetic-secret")]);
+    ImapOptions { secrets: Rc::new(secrets), trust: trusted() }
+}
+pub fn account_on(port: u16, secure: bool, id: &str) -> Account {
+    Account::parse(&json!({ "id": id, "email": format!("{id}@example.com"), "capabilities": ["read"], "retrieval": {
+        "backend": "imap", "imap": { "host": "127.0.0.1", "port": port, "secure": secure },
+        "auth": { "kind": "password", "secretRef": { "kind": "env", "name": "DISPATCH_TEST_PASSWORD" } } } }))
+    .unwrap()
+}
+pub fn repository(accounts: Vec<Account>) -> (TempDir, AccountConfigRepository) {
+    let root = tempfile::tempdir().unwrap();
+    let repository = AccountConfigRepository::new(&root.path().join("config")).unwrap();
+    std::fs::create_dir(&repository.root).unwrap();
+    std::fs::write(&repository.path, Value::from(AccountConfig::new(accounts)).to_string()).unwrap();
+    (root, repository)
+}
 
 #[derive(Clone, Debug)]
 pub struct Row {
