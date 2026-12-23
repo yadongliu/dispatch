@@ -168,7 +168,7 @@ schemas! {
     REQUEST_STATUS_RESULT = union([success(JOURNAL_RECORD.clone()), ORDINARY_FAILURE.clone()]);
 }
 
-fn strings<'a>(value: &'a Value, keys: &[&str]) -> Vec<&'a str> {
+pub fn strings<'a>(value: &'a Value, keys: &[&str]) -> Vec<&'a str> {
     keys.iter().flat_map(|key| value[*key].as_array()).flatten().filter_map(Value::as_str).collect()
 }
 fn unique_lowercase(values: &[&str]) -> usize {

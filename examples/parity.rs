@@ -52,6 +52,25 @@ async fn main() {
         let output = match request["op"].as_str() {
             Some("html") => json!(dispatch::retrieval::html::to_text(input, 4 << 20).await),
             Some("words") => json!(dispatch::mime::words::decode_words(&input)),
+            Some("mime") => {
+                let text = |key: &str| request[key].as_str();
+                let list =
+                    |key: &str| request[key].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                json!(dispatch::mime::compose::compose(&dispatch::mime::compose::Message {
+                    from: text("from").unwrap_or_default(),
+                    to: list("to"),
+                    cc: list("cc"),
+                    bcc: list("bcc"),
+                    subject: text("subject").unwrap_or_default(),
+                    text: text("text"),
+                    html: text("html"),
+                    message_id: text("messageId").unwrap_or_default(),
+                    in_reply_to: text("inReplyTo"),
+                    references: list("references"),
+                    date: 1_700_000_000_000,
+                    boundary: "=_boundary",
+                }))
+            }
             Some("address") => {
                 let entries = dispatch::mime::address::mailboxes(&input).into_iter();
                 entries.map(|entry| json!([entry.name, entry.address])).collect()

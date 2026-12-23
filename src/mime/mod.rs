@@ -2,4 +2,5 @@
 
 pub mod address;
 pub mod charset;
+pub mod compose;
 pub mod words;

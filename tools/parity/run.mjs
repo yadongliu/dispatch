@@ -24,7 +24,8 @@ export function random(seed) {
 /** Returned by a reference for input that the original cannot process at all. */
 export const skip = Symbol('skip');
 
-export async function compare(op, inputs, reference) {
+/** `read` turns the output of the Rust example into what the reference returns. */
+export async function compare(op, inputs, reference, read = value => value) {
   const built = spawnSync('cargo', ['build', '--quiet', '--example', 'parity'], { cwd: root, stdio: 'inherit' });
   if (built.status !== 0) process.exit(1);
   const run = spawnSync(`${root}/target/debug/examples/parity`, {
@@ -35,6 +36,7 @@ export async function compare(op, inputs, reference) {
   const failures = [];
   let skipped = 0;
   for (const [index, input] of inputs.entries()) {
+    actual[index] = await read(actual[index]);
     const result = await reference(input) ?? null;
     if (result === skip) { skipped++; continue; }
     const expected = JSON.parse(JSON.stringify(result));
