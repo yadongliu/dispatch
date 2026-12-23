@@ -3,6 +3,7 @@
 
 use super::errors::{failure, ErrorCode, Result};
 use super::gateway::{Budgets, GatewayFactory, GetRequest, RetrievalGateway};
+use super::gmail_gateway::{GmailGateway, GmailOptions};
 use super::identifiers::{decode_retrieval_reference, resolve_search_request};
 use super::imap_gateway::ImapGateway;
 use super::imap_operation::ImapOptions;
@@ -18,7 +19,7 @@ pub struct RetrievalService {
 }
 fn default_gateway(account: &Account) -> Result<Box<dyn RetrievalGateway>> {
     match &account.retrieval {
-        Some(RetrievalProfile::Gmail { .. }) => Err(ErrorCode::InternalError),
+        Some(RetrievalProfile::Gmail { .. }) => Ok(Box::new(GmailGateway::new(account, GmailOptions::default()))),
         _ => Ok(Box::new(ImapGateway::new(account, ImapOptions::default())?)),
     }
 }

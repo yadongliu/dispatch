@@ -3,6 +3,8 @@ pub mod discovery;
 pub mod errors;
 pub mod gateway;
 pub mod gmail_client;
+pub mod gmail_gateway;
+mod gmail_message;
 pub mod html;
 pub mod identifiers;
 pub mod imap_gateway;

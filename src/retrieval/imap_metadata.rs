@@ -48,6 +48,19 @@ fn attachments(root: &Part) -> Vec<Value> {
     }
     result
 }
+pub fn message_ids(value: &str) -> Vec<String> {
+    let mut result = vec![];
+    let mut rest = value;
+    while let Some(start) = rest.find('<') {
+        rest = &rest[start + 1..];
+        let end = rest.find(|c| matches!(c, '<' | '>') || is_space(c)).unwrap_or(rest.len());
+        if end > 0 && rest[end..].starts_with('>') {
+            result.push(format!("<{}>", &rest[..end]));
+        }
+        rest = &rest[end..];
+    }
+    result
+}
 /// Message IDs in the References header, which may be folded over several lines.
 fn references(headers: &[u8]) -> Option<Vec<String>> {
     let headers = std::str::from_utf8(headers).ok()?;
@@ -68,15 +81,7 @@ fn references(headers: &[u8]) -> Option<Vec<String>> {
         if !name.eq_ignore_ascii_case("references") {
             continue;
         }
-        let mut rest = value;
-        while let Some(start) = rest.find('<') {
-            rest = &rest[start + 1..];
-            let end = rest.find(|c| matches!(c, '<' | '>') || is_space(c)).unwrap_or(rest.len());
-            if end > 0 && rest[end..].starts_with('>') {
-                result.push(format!("<{}>", &rest[..end]));
-            }
-            rest = &rest[end..];
-        }
+        result.extend(message_ids(value));
     }
     Some(result)
 }

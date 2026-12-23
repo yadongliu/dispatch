@@ -52,6 +52,10 @@ async fn main() {
         let output = match request["op"].as_str() {
             Some("html") => json!(dispatch::retrieval::html::to_text(input, 4 << 20).await),
             Some("words") => json!(dispatch::mime::words::decode_words(&input)),
+            Some("address") => {
+                let entries = dispatch::mime::address::mailboxes(&input).into_iter();
+                entries.map(|entry| json!([entry.name, entry.address])).collect()
+            }
             Some("date") => json!(dispatch::js::date_parser::parse(&input)),
             Some("charset") => {
                 let bytes = dispatch::mime::words::base64(&input);

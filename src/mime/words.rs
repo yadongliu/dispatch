@@ -24,6 +24,10 @@ fn word(input: &str) -> Option<Word<'_>> {
     Some(Word { charset, encoding: encoding.to_ascii_uppercase(), text, length: input.len() - rest.len() + 1 })
 }
 
+pub fn has_word(input: &str) -> bool {
+    input.match_indices("=?").any(|(at, _)| word(&input[at..]).is_some())
+}
+
 /// Calls `replace` at every "=?" with the rest of the input; it returns what to write and how much it used.
 fn rewrite(input: &str, mut replace: impl FnMut(&str) -> Option<(String, usize)>) -> String {
     let mut output = String::with_capacity(input.len());
