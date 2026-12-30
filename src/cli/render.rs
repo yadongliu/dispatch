@@ -72,6 +72,10 @@ fn metadata(message: &Value) -> String {
 fn guidance(action: Option<Action>, code: &str) -> &'static str {
     match code {
         "ACCOUNT_NOT_CONFIGURED" => "Use dispatch account add --config account.json --non-interactive to provision an account.\n",
+        // Mounted files name their own servers, so bind-secret cannot approve one.
+        #[cfg(target_os = "linux")]
+        "AUTH_REQUIRED" => "Supply the configured credential, then run dispatch account test --account <id>. Variables must be named DISPATCH_*. On Linux, Keychain references are read from the file dispatch.v2.<account> in $CREDENTIALS_DIRECTORY or /run/secrets. Its first line must be dispatch.binding.v1 followed by this server, such as imap:imap.example.com:993.\n",
+        #[cfg(not(target_os = "linux"))]
         "AUTH_REQUIRED" => "Supply the configured credential, then run dispatch account test --account <id>. Variables must be named DISPATCH_*. Keychain items must use the service dispatch.v2 and be approved for this server: run dispatch account bind-secret --account <id> in a terminal.\n",
         "AUTH_FAILED" => "Check the configured credential, then run dispatch account test --account <id>.\n",
         "CONFIG_MIGRATION_REQUIRED" => "This directory holds a legacy TUI config. Its config.json stores account passwords base64-encoded, which anyone who can read the file can decode. Dispatch does not import or delete it. Revoke and replace those app passwords, then delete config.json and the accounts/ folder of old triage data. Choose a fresh --config-dir and provision a v2 account.\n",

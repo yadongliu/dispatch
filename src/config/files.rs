@@ -1,5 +1,6 @@
 //! Private state files: bounded reads, and records that are published once and never rewritten.
 
+#[cfg(any(not(target_os = "linux"), test))]
 use crate::js::date;
 use crate::retrieval::errors::{ErrorCode, Result};
 use std::collections::HashSet;
@@ -8,6 +9,7 @@ use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::Path;
 use std::sync::Mutex;
+#[cfg(not(target_os = "linux"))]
 use std::time::Duration;
 
 /// Larger than any record Dispatch writes; see the schemas for the field limits.
@@ -95,6 +97,24 @@ impl Drop for Owner {
 }
 
 /// Start time of another process, or `None` when the system does not say.
+/// Read from /proc because container images often have no `ps`, or one without start times.
+#[cfg(target_os = "linux")]
+async fn process_start(pid: i32) -> Option<i64> {
+    let ticks = parse_start_ticks(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?;
+    let system = fs::read_to_string("/proc/stat").ok()?;
+    let boot: i64 = system.lines().find_map(|line| line.strip_prefix("btime "))?.trim().parse().ok()?;
+    // SAFETY: sysconf only reads a system constant.
+    let per_second = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as i64;
+    (per_second > 0).then(|| boot * 1000 + ticks * 1000 / per_second)
+}
+/// The 22nd field of /proc/<pid>/stat. The second is the program name, which may contain spaces and parentheses.
+#[cfg(any(target_os = "linux", test))]
+fn parse_start_ticks(stat: &str) -> Option<i64> {
+    stat.rsplit_once(')')?.1.split_ascii_whitespace().nth(19)?.parse().ok()
+}
+
+/// Start time of another process, or `None` when the system does not say.
+#[cfg(not(target_os = "linux"))]
 async fn process_start(pid: i32) -> Option<i64> {
     let mut command = tokio::process::Command::new("/bin/ps");
     command.args(["-o", "lstart=", "-p", &pid.to_string()]).env_clear().env("LC_ALL", "C").env("TZ", "UTC");
@@ -107,6 +127,7 @@ async fn process_start(pid: i32) -> Option<i64> {
 }
 
 /// `Mon Dec 21 22:52:01 2026`, in UTC.
+#[cfg(any(not(target_os = "linux"), test))]
 fn parse_start(text: &str) -> Option<i64> {
     const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let parts: Vec<_> = text.split_whitespace().collect();
@@ -135,7 +156,7 @@ pub async fn is_active(id: &str, claimed_ms: i64) -> Result<bool> {
         return Ok(false);
     }
     // Refused otherwise: the ID now belongs to another user, so it is ours only if it predates the claim.
-    // ps reports whole seconds, and the system can shift them slightly when deriving boot time.
+    // Start times are only good to a second, and the system can shift them slightly when deriving boot time.
     Ok(match process_start(pid).await {
         None => !foreign,
         Some(started) => started <= claimed_ms + 2000,
@@ -181,5 +202,11 @@ mod tests {
         let at = parse_start("Mon Dec 21 22:52:01 2026    \n").unwrap();
         assert_eq!(date::to_iso(at), "2026-12-21T22:52:01.000Z");
         assert_eq!(parse_start(""), None);
+    }
+    #[test]
+    fn parses_start_ticks_after_any_program_name() {
+        let stat = "71 (a) b (c) S 1 71 71 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 98765 1000 200";
+        assert_eq!(parse_start_ticks(stat), Some(98765));
+        assert_eq!(parse_start_ticks("71 (a) S 1"), None);
     }
 }

@@ -912,6 +912,25 @@ mod credentials_bound_to_servers {
         k.service.update(&enable_send(), &operator()).await.unwrap();
     }
     #[tokio::test]
+    async fn an_operator_cannot_send_a_mounted_secret_to_a_server_its_file_does_not_list() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("dispatch.v2.item"), format!("dispatch.binding.v1 {IMAP}\nsecret\n")).unwrap();
+        let store = || Box::new(MountedStore::new(root.path().into()));
+        let repo = AccountConfigRepository::new(&root.path().join("config")).unwrap();
+        let probe = Probe::default();
+        let connections = AccountConnectionTester { secrets: store(), ..tester(&[], &probe, &probe) };
+        let service = AccountService::with(repo, Box::new(connections), store());
+        let redirected = service.provision(&read(server(ATTACKER, 993)), &operator()).await;
+        assert_eq!(redirected, Err(ErrorCode::AuthRequired));
+        assert_eq!(probe.count(), 0);
+        service.provision(&read(imap()), &operator()).await.unwrap();
+        assert_eq!(service.update(&add_smtp(), &operator()).await, Err(ErrorCode::AuthRequired));
+        assert!(!probe.contacted("smtp.example.com"));
+        let uses = service.credential_uses("work").unwrap();
+        service.bind_secret("work", &uses, &operator()).await.unwrap();
+        service.test("work", &unattended()).await.unwrap();
+    }
+    #[tokio::test]
     async fn has_nothing_to_bind_for_an_environment_variable() {
         let f = fixture();
         f.service.provision(&input("a"), &unattended()).await.unwrap();

@@ -2,9 +2,11 @@
 
 mod destinations;
 mod keychain;
+mod mounted;
 
 pub use destinations::*;
 pub use keychain::*;
+pub use mounted::*;
 
 use crate::accounts::model::SecretRef;
 use crate::accounts::schemas::SECRET_REF;
@@ -80,6 +82,10 @@ pub trait SecretStore {
 /// Only for changes a person is attending. Every other caller uses `SecretStore`, which checks the binding.
 #[async_trait(?Send)]
 pub trait SecretAdmin {
+    /// Whether Dispatch can approve servers itself. If not, a credential is only sent to servers it already lists.
+    fn can_bind(&self) -> bool {
+        true
+    }
     /// Never replaces a credential, which may belong to another account.
     async fn create(
         &self,
@@ -111,6 +117,12 @@ fn validate_reference(reference: &SecretRef) -> Result<()> {
     };
     ours.then_some(()).ok_or(ErrorCode::AuthRequired)
 }
+
+/// Where Keychain references are looked up on this system.
+#[cfg(target_os = "linux")]
+pub type PlatformStore = MountedStore;
+#[cfg(not(target_os = "linux"))]
+pub type PlatformStore = KeychainStore;
 
 type Lookup = Box<dyn Fn(&str) -> Option<String>>;
 
@@ -153,7 +165,7 @@ impl ReferenceSecretStore {
 }
 impl Default for ReferenceSecretStore {
     fn default() -> Self {
-        Self::new(Box::<EnvironmentSecretStore>::default(), Box::<KeychainStore>::default())
+        Self::new(Box::<EnvironmentSecretStore>::default(), Box::<PlatformStore>::default())
     }
 }
 #[async_trait(?Send)]

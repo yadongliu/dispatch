@@ -10,7 +10,7 @@ use crate::config::{AccountConfig, AccountConfigRepository};
 use crate::operation::{begin, CancellationToken, Context, MAX_TIMEOUT_MS};
 use crate::retrieval::errors::{ErrorCode, Result};
 use crate::retrieval::schemas::ACCOUNT_ID;
-use crate::secrets::{Destination, KeychainStore, SecretAdmin, SecretContext, SecretValue};
+use crate::secrets::{Destination, PlatformStore, SecretAdmin, SecretContext, SecretValue};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
@@ -96,7 +96,7 @@ pub struct AccountService {
 }
 impl AccountService {
     pub fn new(repository: AccountConfigRepository) -> Self {
-        Self::with(repository, Box::<AccountConnectionTester>::default(), Box::<KeychainStore>::default())
+        Self::with(repository, Box::<AccountConnectionTester>::default(), Box::<PlatformStore>::default())
     }
     pub fn with(
         repository: AccountConfigRepository,
@@ -308,7 +308,7 @@ impl AccountService {
     /// Verifies every enabled profile, then binds the uses a person approved. Others must already be bound.
     async fn approve(&self, account: &Account, uses: &[CredentialUse], context: &Context) -> Result<()> {
         let approved = Approved(uses, &*self.secrets);
-        let source = (!uses.is_empty()).then_some(&approved as &dyn SecretOverride);
+        let source = (!uses.is_empty() && self.secrets.can_bind()).then_some(&approved as &dyn SecretOverride);
         context.run(self.connections.test(account, context, source)).await?;
         for CredentialUse { reference, destination } in uses {
             let servers = std::slice::from_ref(destination);

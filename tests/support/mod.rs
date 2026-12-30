@@ -117,6 +117,8 @@ impl Server {
                 opened.fetch_add(1, SeqCst);
                 seen.fetch_add(1, SeqCst);
                 let (opened, handler) = (opened.clone(), handler.clone());
+                // Otherwise Linux can hold back each small answer for 40 ms, and short deadlines expire.
+                socket.set_nodelay(true).unwrap();
                 std::thread::spawn(move || {
                     let mut conn = Conn { socket, tls: None, pending: vec![] };
                     if secure {

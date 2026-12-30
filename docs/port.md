@@ -46,6 +46,9 @@ binary has no such hook.
   the split of encoded subjects can differ in bytes.
 - **Node settings.** `NODE_EXTRA_CA_CERTS` works. `NODE_TLS_REJECT_UNAUTHORIZED=0` stops Gmail commands as
   before and never turns verification off. Other Node options have no effect.
+- **Linux credentials.** Keychain references are read from mounted secret files, and the `AUTH_REQUIRED` help
+  says so. The TypeScript version refuses them on Linux. See [Headless Linux](headless-linux.md).
+- **Process start times** come from `/proc` on Linux instead of `ps`, which container images often lack.
 - **Keychain.** The helper is `dispatch-keychain` beside the executable, built only on request. See the README.
 
 ## Not verified

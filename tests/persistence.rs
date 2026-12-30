@@ -482,6 +482,86 @@ mod environment_secrets {
     }
 }
 
+mod mounted_adapter {
+    use super::*;
+
+    const BOUND: &str = "dispatch.binding.v1 imap:imap.example.com:993 smtp:smtp.example.com:587\n";
+
+    fn mounted(contents: impl AsRef<[u8]>) -> (TempDir, MountedStore) {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("dispatch.v2.work"), contents).unwrap();
+        let store = MountedStore::new(root.path().into());
+        (root, store)
+    }
+    fn server(protocol: Protocol, host: &str, port: u16) -> Destination {
+        Destination { protocol, host: host.into(), port }
+    }
+
+    #[tokio::test]
+    async fn reads_the_secret_without_the_binding_or_one_final_newline() {
+        for (stored, expected) in [("pass word", "pass word"), (" 日本\n", " 日本"), ("a\nb\n\n", "a\nb\n")] {
+            let (_root, store) = mounted(format!("{BOUND}{stored}"));
+            assert_eq!(store.resolve(&reference(), &imap(), &anytime()).await.unwrap().reveal(), expected);
+        }
+    }
+    #[tokio::test]
+    async fn releases_the_secret_only_for_a_listed_server() {
+        let (_root, store) = mounted(format!("{BOUND}secret"));
+        store.resolve(&reference(), &server(Protocol::Imap, "IMAP.example.com.", 993), &anytime()).await.unwrap();
+        for other in [
+            server(Protocol::Imap, "attacker.example", 993),
+            server(Protocol::Imap, "imap.example.com", 143),
+            server(Protocol::Smtp, "imap.example.com", 993),
+        ] {
+            assert_eq!(code(store.resolve(&reference(), &other, &anytime()).await), ErrorCode::AuthRequired);
+            assert_eq!(code(store.bind(&reference(), &[imap(), other], &anytime()).await), ErrorCode::AuthRequired);
+        }
+        assert_eq!(store.bind(&reference(), &[imap()], &anytime()).await, Ok(()));
+    }
+    #[tokio::test]
+    async fn refuses_files_without_a_binding_and_malformed_ones() {
+        let oversized = format!("{BOUND}{}", "x".repeat(MAX_SECRET_BYTES + 1));
+        let unbounded = "x".repeat(1024 * 1024);
+        for contents in ["", "secret", "secret\n", "imap:imap.example.com:993\nsecret", BOUND, &oversized, &unbounded] {
+            let (_root, store) = mounted(contents);
+            assert_eq!(code(store.resolve(&reference(), &imap(), &anytime()).await), ErrorCode::AuthRequired);
+        }
+        let (_root, store) = mounted([BOUND.as_bytes(), &[0xff]].concat());
+        assert_eq!(code(store.resolve(&reference(), &imap(), &anytime()).await), ErrorCode::AuthRequired);
+    }
+    #[tokio::test]
+    async fn never_leaves_its_directory_or_reads_other_names() {
+        let (root, _) = mounted(format!("{BOUND}secret"));
+        fs::create_dir(root.path().join("dispatch.v2.")).unwrap();
+        let store = MountedStore::new(root.path().into());
+        for account in ["/../dispatch.v2.work", "../work", "a/b", "missing", "w\u{f6}rk"] {
+            let reference = SecretRef::Keychain { service: "dispatch.v2".into(), account: account.into() };
+            assert_eq!(code(store.resolve(&reference, &imap(), &anytime()).await), ErrorCode::AuthRequired);
+        }
+        assert_eq!(code(store.resolve(&item("login"), &imap(), &anytime()).await), ErrorCode::AuthRequired);
+        assert_eq!(code(store.resolve(&work(), &imap(), &anytime()).await), ErrorCode::InvalidConfig);
+    }
+    #[tokio::test]
+    async fn follows_kubernetes_links_but_never_blocks_on_a_fifo() {
+        let (root, store) = mounted(format!("{BOUND}secret"));
+        let path = root.path().join("dispatch.v2.work");
+        fs::rename(&path, root.path().join("data")).unwrap();
+        symlink("data", &path).unwrap();
+        store.resolve(&reference(), &imap(), &anytime()).await.unwrap();
+        fs::remove_file(&path).unwrap();
+        assert!(Command::new("/usr/bin/mkfifo").arg(&path).status().unwrap().success());
+        assert_eq!(code(store.resolve(&reference(), &imap(), &anytime()).await), ErrorCode::AuthRequired);
+    }
+    #[tokio::test]
+    async fn never_writes_or_releases_a_secret() {
+        let (root, store) = mounted(format!("{BOUND}secret"));
+        let value = SecretValue::new("new").unwrap();
+        assert_eq!(code(store.create(&reference(), &value, &[imap()], &anytime()).await), ErrorCode::AuthRequired);
+        assert_eq!(code(store.release(&reference(), &anytime()).await), ErrorCode::AuthRequired);
+        assert_eq!(fs::read_to_string(root.path().join("dispatch.v2.work")).unwrap(), format!("{BOUND}secret"));
+    }
+}
+
 mod keychain_adapter {
     use super::*;
 
