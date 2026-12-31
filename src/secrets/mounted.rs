@@ -1,5 +1,6 @@
 //! Secrets that a service manager or container runtime mounts as files, for servers without a keychain.
 
+use super::destinations::normalize_entry;
 use super::{validate_reference, Destination, SecretAdmin, SecretContext, SecretStore, SecretValue, MAX_SECRET_BYTES};
 use crate::accounts::model::SecretRef;
 use crate::retrieval::errors::{ErrorCode, Result};
@@ -55,7 +56,7 @@ impl MountedStore {
         }
         // Editors and `echo` end a file with a newline that is not part of the secret.
         let secret = secret.strip_suffix('\n').unwrap_or(secret);
-        Ok((words.map(str::to_owned).collect(), SecretValue::new(secret)?))
+        Ok((words.map(normalize_entry).collect(), SecretValue::new(secret)?))
     }
     fn bound(
         &self,

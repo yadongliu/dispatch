@@ -100,17 +100,18 @@ impl Drop for Owner {
 /// Read from /proc because container images often have no `ps`, or one without start times.
 #[cfg(target_os = "linux")]
 async fn process_start(pid: i32) -> Option<i64> {
-    let ticks = parse_start_ticks(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?;
+    let ticks = parse_start_ticks(&fs::read(format!("/proc/{pid}/stat")).ok()?)?;
     let system = fs::read_to_string("/proc/stat").ok()?;
     let boot: i64 = system.lines().find_map(|line| line.strip_prefix("btime "))?.trim().parse().ok()?;
     // SAFETY: sysconf only reads a system constant.
     let per_second = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as i64;
     (per_second > 0).then(|| boot * 1000 + ticks * 1000 / per_second)
 }
-/// The 22nd field of /proc/<pid>/stat. The second is the program name, which may contain spaces and parentheses.
+/// The 22nd field of /proc/<pid>/stat. The second is the program name, which may contain spaces and parentheses,
+/// and invalid UTF-8 where the kernel cut a long name inside a character.
 #[cfg(any(target_os = "linux", test))]
-fn parse_start_ticks(stat: &str) -> Option<i64> {
-    stat.rsplit_once(')')?.1.split_ascii_whitespace().nth(19)?.parse().ok()
+fn parse_start_ticks(stat: &[u8]) -> Option<i64> {
+    String::from_utf8_lossy(stat).rsplit_once(')')?.1.split_ascii_whitespace().nth(19)?.parse().ok()
 }
 
 /// Start time of another process, or `None` when the system does not say.
@@ -205,8 +206,10 @@ mod tests {
     }
     #[test]
     fn parses_start_ticks_after_any_program_name() {
-        let stat = "71 (a) b (c) S 1 71 71 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 98765 1000 200";
-        assert_eq!(parse_start_ticks(stat), Some(98765));
-        assert_eq!(parse_start_ticks("71 (a) S 1"), None);
+        for name in [&b"a) b (c"[..], b"fourteen bytes\xc3"] {
+            let fields = b") S 1 71 71 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 98765 1000 200";
+            assert_eq!(parse_start_ticks(&[b"71 (", name, fields].concat()), Some(98765));
+        }
+        assert_eq!(parse_start_ticks(b"71 (a) S 1"), None);
     }
 }

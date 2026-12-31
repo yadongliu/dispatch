@@ -29,6 +29,21 @@ pub struct Destination {
 /// Gmail grants only ever go to Google's token endpoint.
 pub const GMAIL_TOKEN_HOST: &str = "oauth2.googleapis.com";
 
+/// Hostnames ignore case and a trailing dot.
+fn normalize_host(host: &str) -> String {
+    let mut name = host.to_lowercase();
+    if name.ends_with('.') {
+        name.pop();
+    }
+    name
+}
+/// Gives a handwritten `protocol:host:port` the form of `Destination::encode`. Other text never matches a server.
+pub(super) fn normalize_entry(entry: &str) -> String {
+    let parts = entry.split_once(':').and_then(|(protocol, rest)| Some((protocol, rest.rsplit_once(':')?)));
+    let Some((protocol, (host, port))) = parts else { return entry.to_owned() };
+    format!("{protocol}:{}:{port}", normalize_host(host))
+}
+
 impl Destination {
     pub fn gmail() -> Self {
         Self { protocol: Protocol::Gmail, host: GMAIL_TOKEN_HOST.into(), port: 443 }
@@ -40,10 +55,9 @@ impl Destination {
         Self { protocol, host: server.host.clone(), port: server.port }
     }
 
-    /// The stored form, compared exactly by the helper. Hostnames ignore case and a trailing dot.
+    /// The stored form, compared exactly by the helper.
     pub fn encode(&self) -> Result<String> {
-        let name = self.host.to_lowercase();
-        let name = name.strip_suffix('.').unwrap_or(&name);
+        let name = normalize_host(&self.host);
         let valid = |byte: u8| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b':' | b'-');
         if !(1..=253).contains(&name.len()) || !name.bytes().all(valid) || self.port == 0 {
             return Err(ErrorCode::InvalidConfig);

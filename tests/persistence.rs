@@ -519,6 +519,20 @@ mod mounted_adapter {
         assert_eq!(store.bind(&reference(), &[imap()], &anytime()).await, Ok(()));
     }
     #[tokio::test]
+    async fn ignores_case_and_a_trailing_dot_in_listed_hosts() {
+        let (_root, store) = mounted("dispatch.binding.v1 imap:IMAP.Example.com.:993\nsecret");
+        for host in ["IMAP.Example.com.", "imap.example.com"] {
+            store.resolve(&reference(), &server(Protocol::Imap, host, 993), &anytime()).await.unwrap();
+        }
+        for other in [
+            server(Protocol::Imap, "example.com", 993),
+            server(Protocol::Imap, "imap.example.com", 143),
+            server(Protocol::Smtp, "imap.example.com", 993),
+        ] {
+            assert_eq!(code(store.resolve(&reference(), &other, &anytime()).await), ErrorCode::AuthRequired);
+        }
+    }
+    #[tokio::test]
     async fn refuses_files_without_a_binding_and_malformed_ones() {
         let oversized = format!("{BOUND}{}", "x".repeat(MAX_SECRET_BYTES + 1));
         let unbounded = "x".repeat(1024 * 1024);
