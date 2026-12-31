@@ -29,6 +29,8 @@ function run(args, { injected = false, env = {}, signal, input = '', configDir =
     });
     const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('CLI did not terminate')); }, 10000);
     let stdout = '', stderr = '';
+    // The CLI may exit before reading its input; the output and exit code are still checked.
+    child.stdin.on('error', error => { if (error.code !== 'EPIPE') { clearTimeout(timer); reject(error); } });
     child.stdin.end(input); child.stdout.on('data', data => { stdout += data; }); child.stderr.on('data', data => { stderr += data; });
     child.on('error', error => { clearTimeout(timer); reject(error); });
     child.on('message', value => { if (value === 'ready' && signal) child.kill(signal); });
