@@ -1,0 +1,1 @@
+../../../.agents/skills/inbox-review/SKILL.md
