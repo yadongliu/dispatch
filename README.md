@@ -58,3 +58,12 @@ tools/test-keychain.sh   # macOS; creates and deletes a temporary keychain
   checkout, installed and built, at `../dispatch` or in `DISPATCH_JS`.
 
 Tests use loopback servers and synthetic credentials, never a real mailbox.
+
+## Contributing
+
+Issues are welcome, especially reports of security problems. I don't accept pull requests, but feel free
+to fork the project. Never include passwords, tokens, or private mail in an issue.
+
+## License
+
+[MIT](LICENSE)
